@@ -1,3 +1,5 @@
+import { globSync } from 'node:fs'
+import { sep } from 'node:path'
 import { RolldownMagicString } from 'rolldown'
 import { parse, Visitor } from 'rolldown/utils'
 import { defineConfig } from 'vite-plus'
@@ -7,6 +9,14 @@ import {
   appendExportEmptyToDts,
   keepBarrelImportsInDts,
 } from './build/dts-plugins'
+
+// vite-plus 1.0.0 expands glob entries in filesystem order, so the import order
+// in the bundled output changes between builds (rolldown/tsdown#1134). Expand
+// the entries here and sort them so every build sees the same entry order.
+const packEntries = globSync('src/**/*.ts')
+  .map((file) => file.split(sep).join('/'))
+  .filter((file) => !/\.test\.tsx?$/.test(file))
+  .sort()
 
 const removeDtsPrivateFieldsPlugin: TsdownPluginOption = {
   name: 'hono:remove-dts-private-fields',
@@ -360,7 +370,7 @@ export default defineConfig({
     ],
   },
   pack: {
-    entry: ['src/**/*.ts', '!src/**/*.test.ts', '!src/**/*.test.tsx'],
+    entry: packEntries,
     tsconfig: 'tsconfig.build.json',
     unbundle: true,
     format: ['esm'],
