@@ -294,6 +294,31 @@ describe('EventProcessor.createRequest', () => {
     expect(request.url).toBe('https://example.test/my/path?empty=&present=0')
   })
 
+  it('Should join repeated ALB multi-value headers with commas, except cookies', () => {
+    const event: LambdaEvent = {
+      httpMethod: 'GET',
+      path: '/',
+      headers: { host: 'example.test' },
+      body: null,
+      isBase64Encoded: false,
+      multiValueHeaders: {
+        host: ['example.test'],
+        accept: ['text/html', 'application/json'],
+        'x-forwarded-for': ['203.0.113.1', '203.0.113.10'],
+        Cookie: ['a=1', 'b=2'],
+      },
+      requestContext: {
+        elb: { targetGroupArn: 'arn:aws:elasticloadbalancing:...' },
+      },
+    }
+
+    const request = getProcessor(event).createRequest(event)
+
+    expect(request.headers.get('accept')).toBe('text/html, application/json')
+    expect(request.headers.get('x-forwarded-for')).toBe('203.0.113.1, 203.0.113.10')
+    expect(request.headers.get('cookie')).toBe('a=1; b=2')
+  })
+
   it('Should return valid Request object from version 1.0 API Gateway event', () => {
     const event: LambdaEvent = {
       ...baseV1Event,
